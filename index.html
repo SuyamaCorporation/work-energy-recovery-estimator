@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>労働エネルギー 消耗 & 回復 自己評価ツール</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; }
+  .gradient-bg { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+  .card { background: white; border-radius: 1rem; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
+  input[type=range] { accent-color: #667eea; }
+  .energy-bar { transition: width 0.5s ease; }
+  canvas { border-radius: 0.5rem; }
+</style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+<div class="gradient-bg text-white py-8 px-4 mb-8">
+  <div class="max-w-4xl mx-auto">
+    <h1 class="text-3xl font-bold mb-2">⚡ 労働エネルギー 消耗 &amp; 回復 自己評価ツール</h1>
+    <p class="text-purple-200">仕事と回復のエネルギーバランスを管理して燃え尽きを防ごう</p>
+  </div>
+</div>
+
+<div class="max-w-4xl mx-auto px-4 pb-12">
+
+  <!-- バーンアウトスコア表示 -->
+  <div class="card p-6 mb-6">
+    <h2 class="text-xl font-bold text-gray-800 mb-4">📊 現在のエネルギー状態</h2>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="text-center p-4 bg-blue-50 rounded-xl">
+        <div class="text-3xl font-bold text-blue-600" id="totalDrain">0</div>
+        <div class="text-sm text-gray-600 mt-1">消耗エネルギー(週計)</div>
+      </div>
+      <div class="text-center p-4 bg-green-50 rounded-xl">
+        <div class="text-3xl font-bold text-green-600" id="totalRecovery">0</div>
+        <div class="text-sm text-gray-600 mt-1">回復エネルギー(週計)</div>
+      </div>
+      <div class="text-center p-4 rounded-xl" id="balanceCard">
+        <div class="text-3xl font-bold" id="balanceScore">0</div>
+        <div class="text-sm text-gray-600 mt-1">エネルギーバランス</div>
+      </div>
+    </div>
+    <div class="mt-4">
+      <div class="flex justify-between text-sm text-gray-600 mb-1">
+        <span>バーンアウトリスクスコア</span>
+        <span id="burnoutLabel">計測中...</span>
+      </div>
+      <div class="w-full bg-gray-200 rounded-full h-4">
+        <div id="burnoutBar" class="energy-bar h-4 rounded-full bg-green-500" style="width:0%"></div>
+      </div>
+      <div class="flex justify-between text-xs text-gray-500 mt-1">
+        <span>安全</span><span>注意</span><span>危険</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+    <!-- 仕事タスク追加 -->
+    <div class="card p-6">
+      <h2 class="text-xl font-bold text-gray-800 mb-4">💼 仕事タスクを追加</h2>
+      <div class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">仕事の種類</label>
+          <select id="taskType" class="w-full border border-gray-300 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-purple-400" aria-label="仕事の種類">
+            <option value="creative">🎨 創造的作業</option>
+            <option value="repetitive">🔄 反復作業</option>
+            <option value="social">👥 社交的作業</option>
+            <option value="solitary">🔇 孤独な作業</option>
+            <option value="management">📋 管理業務</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">作業名</label>
+          <input type="text" id="taskName" placeholder="例: レポート作成" class="w-full border border-gray-300 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-purple-400" aria-label="作業名">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">継続時間: <span id="taskDurationLabel">1</span>時間</label>
+          <input type="range" id="taskDuration" min="0.5" max="8" step="0.5" value="1" class="w-full" aria-label="継続時間">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">強度: <span id="taskIntensityLabel">3</span>/5</label>
+          <input type="range" id="taskIntensity" min="1" max="5" step="1" value="3" class="w-full" aria-label="強度">
+        </div>
+        <button onclick="addTask()" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-semibold py-2 px-4 rounded-lg transition" aria-label="タスク追加">
+          ＋ タスク追加
+        </button>
+      </div>
+    </div>
+
+    <!-- 回復活動記録 -->
+    <div class="card p-6">
+      <h2 class="text-xl font-bold text-gray-800 mb-4">🌿 回復活動を記録</h2>
+      <div class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">回復活動の種類</label>
+          <select id="recoveryType" class="w-full border border-gray-300 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-green-400" aria-label="回復活動の種類">
+            <option value="sleep">😴 睡眠</option>
+            <option value="exercise">🏃 運動</option>
+            <option value="meditation">🧘 瞑想</option>
+            <option value="hobby">🎮 趣味</option>
+            <option value="social">💬 社交</option>
+            <option value="nature">🌳 自然</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">活動名</label>
+          <input type="text" id="recoveryName" placeholder="例: 7時間睡眠" class="w-full border border-gray-300 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-green-400" aria-label="活動名">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">時間: <span id="recoveryDurationLabel">1</span>時間</label>
+          <input type="range" id="recoveryDuration" min="0.5" max="10" step="0.5" value="1" class="w-full" aria-label="回復時間">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">回復感: <span id="recoveryQualityLabel">3</span>/5</label>
+          <input type="range" id="recoveryQuality" min="1" max="5" step="1" value="3" class="w-full" aria-label="回復感">
+        </div>
+        <button onclick="addRecovery()" class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-lg transition" aria-label="回復活動追加">
+          ＋ 回復活動追加
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 週次エネルギーバランスグラフ -->
+  <div class="card p-6 mb-6">
+    <h2 class="text-xl font-bold text-gray-800 mb-4">📈 週次エネルギーバランス</h2>
+    <canvas id="energyChart" height="200" aria-label="週次エネルギーバランスグラフ"></canvas>
+  </div>
+
+  <!-- ログ一覧 -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div class="card p-6">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-xl font-bold text-gray-800">💼 タスクログ</h2>
+        <button onclick="clearTasks()" class="text-red-500 text-sm hover:underline" aria-label="タスクログ消去">消去</button>
+      </div>
+      <div id="taskLog" class="space-y-2 max-h-64 overflow-y-auto"></div>
+    </div>
+    <div class="card p-6">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-xl font-bold text-gray-800">🌿 回復ログ</h2>
+        <button onclick="clearRecovery()" class="text-red-500 text-sm hover:underline" aria-label="回復ログ消去">消去</button>
+      </div>
+      <div id="recoveryLog" class="space-y-2 max-h-64 overflow-y-auto"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const TASK_TYPE_CONFIG = {
+  creative:   { drain: 2.0, icon: '🎨', label: '創造的' },
+  repetitive: { drain: 1.2, icon: '🔄', label: '反復' },
+  social:     { drain: 1.8, icon: '👥', label: '社交的' },
+  solitary:   { drain: 1.0, icon: '🔇', label: '孤独' },
+  management: { drain: 1.5, icon: '📋', label: '管理業務' }
+};
+const RECOVERY_CONFIG = {
+  sleep:     { rate: 3.0, icon: '😴' },
+  exercise:  { rate: 2.5, icon: '🏃' },
+  meditation:{ rate: 2.0, icon: '🧘' },
+  hobby:     { rate: 1.8, icon: '🎮' },
+  social:    { rate: 1.5, icon: '💬' },
+  nature:    { rate: 2.2, icon: '🌳' }
+};
+
+let state = JSON.parse(localStorage.getItem('energyState') || '{"tasks":[],"recoveries":[],"weekData":[]}');
+
+function save() {
+  localStorage.setItem('energyState', JSON.stringify(state));
+}
+
+function getDayKey() {
+  return new Date().toLocaleDateString('ja-JP');
+}
+
+function addTask() {
+  const type = document.getElementById('taskType').value;
+  const name = document.getElementById('taskName').value || TASK_TYPE_CONFIG[type].label;
+  const duration = parseFloat(document.getElementById('taskDuration').value);
+  const intensity = parseInt(document.getElementById('taskIntensity').value);
+  const cfg = TASK_TYPE_CONFIG[type];
+  const drain = cfg.drain * duration * (intensity / 3);
+  state.tasks.push({ type, name, duration, intensity, drain: Math.round(drain * 10) / 10, day: getDayKey(), ts: Date.now() });
+  save();
+  updateAll();
+  document.getElementById('taskName').value = '';
+}
+
+function addRecovery() {
+  const type = document.getElementById('recoveryType').value;
+  const name = document.getElementById('recoveryName').value || RECOVERY_CONFIG[type].icon + ' 回復';
+  const duration = parseFloat(document.getElementById('recoveryDuration').value);
+  const quality = parseInt(document.getElementById('recoveryQuality').value);
+  const cfg = RECOVERY_CONFIG[type];
+  const recovery = cfg.rate * duration * (quality / 3);
+  state.recoveries.push({ type, name, duration, quality, recovery: Math.round(recovery * 10) / 10, day: getDayKey(), ts: Date.now() });
+  save();
+  updateAll();
+  document.getElementById('recoveryName').value = '';
+}
+
+function clearTasks() { state.tasks = []; save(); updateAll(); }
+function clearRecovery() { state.recoveries = []; save(); updateAll(); }
+
+function updateAll() {
+  const totalDrain = state.tasks.reduce((s, t) => s + t.drain, 0);
+  const totalRecovery = state.recoveries.reduce((s, r) => s + r.recovery, 0);
+  const balance = totalRecovery - totalDrain;
+  const burnoutRisk = Math.min(100, Math.max(0, (totalDrain / Math.max(totalRecovery, 1) - 1) * 50 + 50));
+
+  document.getElementById('totalDrain').textContent = totalDrain.toFixed(1);
+  document.getElementById('totalRecovery').textContent = totalRecovery.toFixed(1);
+  document.getElementById('balanceScore').textContent = (balance >= 0 ? '+' : '') + balance.toFixed(1);
+
+  const balanceCard = document.getElementById('balanceCard');
+  if (balance >= 0) {
+    balanceCard.className = 'text-center p-4 bg-green-50 rounded-xl';
+    document.getElementById('balanceScore').className = 'text-3xl font-bold text-green-600';
+  } else {
+    balanceCard.className = 'text-center p-4 bg-red-50 rounded-xl';
+    document.getElementById('balanceScore').className = 'text-3xl font-bold text-red-600';
+  }
+
+  const bar = document.getElementById('burnoutBar');
+  bar.style.width = burnoutRisk + '%';
+  bar.className = 'energy-bar h-4 rounded-full ' + (burnoutRisk < 30 ? 'bg-green-500' : burnoutRisk < 60 ? 'bg-yellow-500' : 'bg-red-500');
+
+  const labels = ['安全圏 ✅', '注意が必要 ⚠️', '危険！休息を ❌'];
+  document.getElementById('burnoutLabel').textContent = `${Math.round(burnoutRisk)}点 - ${labels[burnoutRisk < 30 ? 0 : burnoutRisk < 60 ? 1 : 2]}`;
+
+  renderTaskLog();
+  renderRecoveryLog();
+  drawChart();
+}
+
+function renderTaskLog() {
+  const el = document.getElementById('taskLog');
+  if (!state.tasks.length) { el.innerHTML = '<p class="text-gray-400 text-sm">タスクはまだありません</p>'; return; }
+  el.innerHTML = state.tasks.slice().reverse().map(t => `
+    <div class="flex justify-between items-center p-2 bg-purple-50 rounded-lg text-sm">
+      <span>${TASK_TYPE_CONFIG[t.type].icon} ${t.name}</span>
+      <span class="font-semibold text-red-500">-${t.drain}</span>
+    </div>`).join('');
+}
+
+function renderRecoveryLog() {
+  const el = document.getElementById('recoveryLog');
+  if (!state.recoveries.length) { el.innerHTML = '<p class="text-gray-400 text-sm">回復活動はまだありません</p>'; return; }
+  el.innerHTML = state.recoveries.slice().reverse().map(r => `
+    <div class="flex justify-between items-center p-2 bg-green-50 rounded-lg text-sm">
+      <span>${RECOVERY_CONFIG[r.type].icon} ${r.name}</span>
+      <span class="font-semibold text-green-600">+${r.recovery}</span>
+    </div>`).join('');
+}
+
+function drawChart() {
+  const canvas = document.getElementById('energyChart');
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth;
+  canvas.height = 200;
+  const W = canvas.width, H = canvas.height;
+  const pad = 40;
+
+  // Aggregate by day (last 7 days)
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    days.push(d.toLocaleDateString('ja-JP'));
+  }
+  const drainData = days.map(d => state.tasks.filter(t => t.day === d).reduce((s, t) => s + t.drain, 0));
+  const recovData = days.map(d => state.recoveries.filter(r => r.day === d).reduce((s, r) => s + r.recovery, 0));
+  const maxVal = Math.max(...drainData, ...recovData, 1) * 1.2;
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#f9fafb';
+  ctx.fillRect(0, 0, W, H);
+
+  const xStep = (W - pad * 2) / 6;
+
+  // Grid
+  ctx.strokeStyle = '#e5e7eb';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad + (H - pad * 2) * i / 4;
+    ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(W - pad, y); ctx.stroke();
+    ctx.fillStyle = '#9ca3af'; ctx.font = '11px sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText(Math.round(maxVal * (4 - i) / 4), pad - 4, y + 4);
+  }
+
+  // Day labels
+  const dayNames = ['月', '火', '水', '木', '金', '土', '日'];
+  days.forEach((_, i) => {
+    const x = pad + i * xStep;
+    const d = new Date(); d.setDate(d.getDate() - (6 - i));
+    ctx.fillStyle = '#6b7280'; ctx.font = '11px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(dayNames[d.getDay()], x, H - 8);
+  });
+
+  // Draw lines
+  function drawLine(data, color) {
+    ctx.beginPath();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.5;
+    data.forEach((v, i) => {
+      const x = pad + i * xStep;
+      const y = pad + (H - pad * 2) * (1 - v / maxVal);
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    data.forEach((v, i) => {
+      const x = pad + i * xStep;
+      const y = pad + (H - pad * 2) * (1 - v / maxVal);
+      ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = color; ctx.fill();
+    });
+  }
+
+  drawLine(drainData, '#ef4444');
+  drawLine(recovData, '#22c55e');
+
+  // Legend
+  ctx.fillStyle = '#ef4444'; ctx.fillRect(W - 120, 10, 14, 14);
+  ctx.fillStyle = '#374151'; ctx.font = '12px sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('消耗', W - 102, 22);
+  ctx.fillStyle = '#22c55e'; ctx.fillRect(W - 60, 10, 14, 14);
+  ctx.fillStyle = '#374151'; ctx.fillText('回復', W - 42, 22);
+}
+
+// Range input labels
+document.getElementById('taskDuration').oninput = e => document.getElementById('taskDurationLabel').textContent = e.target.value;
+document.getElementById('taskIntensity').oninput = e => document.getElementById('taskIntensityLabel').textContent = e.target.value;
+document.getElementById('recoveryDuration').oninput = e => document.getElementById('recoveryDurationLabel').textContent = e.target.value;
+document.getElementById('recoveryQuality').oninput = e => document.getElementById('recoveryQualityLabel').textContent = e.target.value;
+
+window.addEventListener('resize', drawChart);
+updateAll();
+</script>
+</body>
+</html>
